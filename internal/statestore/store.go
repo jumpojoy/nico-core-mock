@@ -29,6 +29,8 @@ type Snapshot struct {
 	OsImages          []*cwssaws.OsImage          `json:"os_images,omitempty"`
 	OperatingSystems  []*cwssaws.OperatingSystem  `json:"operating_systems,omitempty"`
 	InstanceTypes     []*cwssaws.InstanceType     `json:"instance_types,omitempty"`
+	// tenants' security groups: NICo REST soft-deletes a group the site no longer reports
+	NetworkSecurityGroups []*cwssaws.NetworkSecurityGroup `json:"network_security_groups,omitempty"`
 }
 
 type snapshotWire struct {
@@ -42,6 +44,7 @@ type snapshotWire struct {
 	OsImages          []json.RawMessage `json:"os_images,omitempty"`
 	OperatingSystems  []json.RawMessage `json:"operating_systems,omitempty"`
 	InstanceTypes     []json.RawMessage `json:"instance_types,omitempty"`
+	NetworkSecurityGroups []json.RawMessage `json:"network_security_groups,omitempty"`
 }
 
 var protoJSON = protojson.MarshalOptions{
@@ -120,6 +123,10 @@ func snapshotToWire(snap *Snapshot) (*snapshotWire, error) {
 	if err != nil {
 		return nil, fmt.Errorf("marshal instance_types: %w", err)
 	}
+	networkSecurityGroups, err := marshalProtoSlice(snap.NetworkSecurityGroups)
+	if err != nil {
+		return nil, fmt.Errorf("marshal network_security_groups: %w", err)
+	}
 
 	return &snapshotWire{
 		Version:          snap.Version,
@@ -132,6 +139,7 @@ func snapshotToWire(snap *Snapshot) (*snapshotWire, error) {
 		OsImages:           osImages,
 		OperatingSystems: operatingSystems,
 		InstanceTypes:      instanceTypes,
+		NetworkSecurityGroups: networkSecurityGroups,
 	}, nil
 }
 
@@ -172,6 +180,10 @@ func wireToSnapshot(wire *snapshotWire) (*Snapshot, error) {
 	if err != nil {
 		return nil, fmt.Errorf("unmarshal instance_types: %w", err)
 	}
+	networkSecurityGroups, err := unmarshalProtoSlice(wire.NetworkSecurityGroups, func() *cwssaws.NetworkSecurityGroup { return &cwssaws.NetworkSecurityGroup{} })
+	if err != nil {
+		return nil, fmt.Errorf("unmarshal network_security_groups: %w", err)
+	}
 
 	return &Snapshot{
 		Version:          wire.Version,
@@ -184,6 +196,7 @@ func wireToSnapshot(wire *snapshotWire) (*Snapshot, error) {
 		OsImages:           osImages,
 		OperatingSystems: operatingSystems,
 		InstanceTypes:      instanceTypes,
+		NetworkSecurityGroups: networkSecurityGroups,
 	}, nil
 }
 

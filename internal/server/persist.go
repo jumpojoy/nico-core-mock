@@ -63,6 +63,12 @@ func (f *NICoServerImpl) applySnapshot(snap *statestore.Snapshot) {
 		}
 		f.it[it.GetId()] = it
 	}
+	for _, nsg := range snap.NetworkSecurityGroups {
+		if nsg.GetId() == "" {
+			continue
+		}
+		f.nsg[nsg.GetId()] = nsg
+	}
 }
 
 func (f *NICoServerImpl) exportSnapshot() *statestore.Snapshot {
@@ -77,6 +83,7 @@ func (f *NICoServerImpl) exportSnapshot() *statestore.Snapshot {
 		OsImages:         mapValues(f.osi),
 		OperatingSystems: mapValues(f.oss),
 		InstanceTypes:    mapValues(f.it),
+		NetworkSecurityGroups: mapValues(f.nsg),
 	}
 }
 

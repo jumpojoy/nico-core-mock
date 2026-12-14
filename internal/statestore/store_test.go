@@ -18,6 +18,11 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 			Name:   "test-vpc",
 			Status: &cwssaws.VpcStatus{Vni: &vni},
 		}},
+		NetworkSecurityGroups: []*cwssaws.NetworkSecurityGroup{{
+			Id:                   "00000000-0000-4000-8004-000000000001",
+			TenantOrganizationId: "test-org",
+			Attributes:           &cwssaws.NetworkSecurityGroupAttributes{StatefulEgress: true},
+		}},
 	}
 
 	if err := Save(path, snap); err != nil {
@@ -33,6 +38,12 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	}
 	if loaded.Vpcs[0].GetName() != "test-vpc" {
 		t.Fatalf("unexpected vpc name %q", loaded.Vpcs[0].GetName())
+	}
+	if len(loaded.NetworkSecurityGroups) != 1 {
+		t.Fatalf("expected 1 network security group, got %d", len(loaded.NetworkSecurityGroups))
+	}
+	if nsg := loaded.NetworkSecurityGroups[0]; nsg.GetTenantOrganizationId() != "test-org" || !nsg.GetAttributes().GetStatefulEgress() {
+		t.Fatalf("unexpected network security group %v", nsg)
 	}
 }
 
