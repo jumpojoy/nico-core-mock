@@ -453,7 +453,7 @@ inventory:
           path: /devices/pci0000:e0/0000:e0:01.5/0000:e2:00.0/infiniband/ibp226s0f0
           slot: 0000:e2:00.0
           vendor: Mellanox Technologies
-      - guid: 0000000000000008
+      - guid: '0000000000000008'
         pciProperties:
           description: MT28800 Family [ConnectX-5 Ex]
           device: MT28800 Family [ConnectX-5 Ex]
@@ -738,7 +738,7 @@ inventory:
         totalMemory: 24576 MiB
         vbiosVersion: 92.00.66.00.04
       infinibandInterfaces:
-      - guid: 0000000000000009
+      - guid: '0000000000000009'
         pciProperties:
           description: MT28800 Family [ConnectX-5 Ex]
           device: MT28800 Family [ConnectX-5 Ex]
@@ -1357,14 +1357,14 @@ inventory:
           path: /devices/pci0000:e0/0000:e0:01.4/0000:e1:00.0/infiniband/ibp225s0f0
           slot: 0000:e1:00.0
           vendor: Mellanox Technologies
-      - guid: 0000000000000018
+      - guid: '0000000000000018'
         pciProperties:
           description: MT28800 Family [ConnectX-5 Ex]
           device: MT28800 Family [ConnectX-5 Ex]
           path: /devices/pci0000:e0/0000:e0:01.4/0000:e1:00.1/infiniband/ibp225s0f1
           slot: 0000:e1:00.1
           vendor: Mellanox Technologies
-      - guid: 0000000000000019
+      - guid: '0000000000000019'
         pciProperties:
           description: MT28800 Family [ConnectX-5 Ex]
           device: MT28800 Family [ConnectX-5 Ex]
