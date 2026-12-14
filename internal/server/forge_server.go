@@ -96,6 +96,10 @@ type NICoServerImpl struct {
 	it   map[string]*cwssaws.InstanceType
 	nsg  map[string]*cwssaws.NetworkSecurityGroup
 
+	// inventoryAddress maps a machine id to the first address of the primary interface
+	// the inventory gives it. Not persisted: the inventory decides it at every start.
+	inventoryAddress map[string]string
+
 	// Per-org machine identity state.
 	identityState    map[string]*identityOrgState
 	tokenDelegations map[string]*cwssaws.TokenDelegationResponse
@@ -579,6 +583,25 @@ func (f *NICoServerImpl) FindNetworkSegmentsByIds(ctx context.Context, req *cwss
 	return &response, nil
 }
 
+// machinePrimaryAddress returns the address the inventory gives the machine's primary
+// interface, else the one the stored machine has, or "" when there is none.
+func (f *NICoServerImpl) machinePrimaryAddress(machineID string) string {
+	if addr := f.inventoryAddress[machineID]; addr != "" {
+		return addr
+	}
+	return primaryAddress(f.m[machineID])
+}
+
+// primaryAddress returns the first address of the machine's primary interface, or "".
+func primaryAddress(m *cwssaws.Machine) string {
+	for _, ifc := range m.GetInterfaces() {
+		if ifc.GetPrimaryInterface() && len(ifc.GetAddress()) > 0 {
+			return ifc.GetAddress()[0]
+		}
+	}
+	return ""
+}
+
 // CreateInstance implements interface NICoServer
 func (f *NICoServerImpl) AllocateInstance(ctx context.Context, req *cwssaws.InstanceAllocationRequest) (*cwssaws.Instance, error) {
 	if req == nil {
@@ -593,8 +616,13 @@ func (f *NICoServerImpl) AllocateInstance(ctx context.Context, req *cwssaws.Inst
 	_, ok := f.ins[nid]
 	if !ok {
 		ifcsts := []*cwssaws.InstanceInterfaceStatus{}
-		for _, ifcreq := range req.Config.Network.Interfaces {
+		for i, ifcreq := range req.Config.Network.Interfaces {
 			addr := ifcreq.GetIpAddress()
+			if addr == "" && i == 0 {
+				// the server's own address from the inventory, so the instance reports the
+				// address the server really gets and its gateway can be derived from it
+				addr = f.machinePrimaryAddress(req.MachineId.GetId())
+			}
 			if addr == "" {
 				if pid := ifcreq.GetVpcPrefixId(); pid != nil && pid.Value != "" {
 					if p, ok := f.vp[pid.Value]; ok && p.Config != nil && p.Config.Prefix != "" {
@@ -2155,9 +2183,15 @@ func (f *NICoServerImpl) loadFromInventory(inv *config.Inventory) {
 	if inv == nil {
 		return
 	}
+	if f.inventoryAddress == nil {
+		f.inventoryAddress = make(map[string]string, len(inv.Machines))
+	}
 	for id, machine := range inv.Machines {
 		f.m[id] = machine
 		mockdata.EnsureMachineDiscoveryInfo(f.m[id])
+		if addr := primaryAddress(machine); addr != "" {
+			f.inventoryAddress[id] = addr
+		}
 	}
 	for _, em := range inv.ExpectedMachines {
 		if em.GetId() != nil && em.GetId().GetValue() != "" {

@@ -313,3 +313,43 @@ func TestUpdateInstanceConfig(t *testing.T) {
 		}
 	}
 }
+
+// An instance reports the address the inventory gives its machine's primary
+// interface, so its gateway can be derived from the address the server really has;
+// the inventory wins over a stored machine restored from the state file.
+func TestMachinePrimaryAddress(t *testing.T) {
+	t.Parallel()
+
+	srv := &NICoServerImpl{
+		m: map[string]*cwssaws.Machine{
+			"inventory": {Interfaces: []*cwssaws.MachineInterface{
+				{PrimaryInterface: true, Address: []string{"10.10.0.10"}},
+			}},
+			"stored": {Interfaces: []*cwssaws.MachineInterface{
+				{PrimaryInterface: false, Address: []string{"10.0.0.9"}},
+				{PrimaryInterface: true, Address: []string{"172.16.81.13", "172.16.81.14"}},
+			}},
+			"no-primary":   {Interfaces: []*cwssaws.MachineInterface{{Address: []string{"10.0.0.9"}}}},
+			"no-addresses": {Interfaces: []*cwssaws.MachineInterface{{PrimaryInterface: true}}},
+		},
+		inventoryAddress: map[string]string{"inventory": "172.16.81.11"},
+	}
+
+	tests := []struct {
+		name, machineID, want string
+	}{
+		{name: "inventory address wins over the stored machine", machineID: "inventory", want: "172.16.81.11"},
+		{name: "stored machine's primary interface", machineID: "stored", want: "172.16.81.13"},
+		{name: "no primary interface", machineID: "no-primary", want: ""},
+		{name: "primary interface without addresses", machineID: "no-addresses", want: ""},
+		{name: "unknown machine", machineID: "unknown", want: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := srv.machinePrimaryAddress(tt.machineID); got != tt.want {
+				t.Errorf("machinePrimaryAddress(%q) = %q, want %q", tt.machineID, got, tt.want)
+			}
+		})
+	}
+}
