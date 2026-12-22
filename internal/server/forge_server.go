@@ -769,10 +769,29 @@ func (f *NICoServerImpl) FindInstancesByIds(ctx context.Context, req *cwssaws.In
 					obj.Status.Tenant.State = cwssaws.TenantState_READY
 				}
 			}
+			if obj.Status != nil {
+				obj.Status.Nvlink = nvlinkStatus(obj)
+			}
 			response.Instances = append(response.Instances, obj)
 		}
 	}
 	return &response, nil
+}
+
+// nvlinkStatus reports every GPU of the instance's NVLink config as already in the
+// partition the config asks for: the mock has no NVLink fabric to wait for. Like real
+// Core, it returns a status even for an instance with no NVLink config. NICo REST marks
+// NVLink interfaces Ready only from this status, and older versions panic without it.
+func nvlinkStatus(ins *cwssaws.Instance) *cwssaws.InstanceNVLinkStatus {
+	nvl := &cwssaws.InstanceNVLinkStatus{ConfigsSynced: cwssaws.SyncState_SYNCED}
+	for _, gpu := range ins.GetConfig().GetNvlink().GetGpuConfigs() {
+		guid := fmt.Sprintf("%s-gpu%d", ins.GetMachineId().GetId(), gpu.GetDeviceInstance())
+		nvl.GpuStatuses = append(nvl.GpuStatuses, &cwssaws.InstanceNVLinkGpuStatus{
+			GpuGuid:            &guid,
+			LogicalPartitionId: gpu.GetLogicalPartitionId(),
+		})
+	}
+	return nvl
 }
 
 // InvokeInstancePower implements interface NICoServer

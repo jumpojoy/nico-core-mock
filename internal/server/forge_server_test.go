@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"fmt"
+	"slices"
 	"testing"
 
 	cwssaws "github.com/NVIDIA/infra-controller/rest-api/workflow-schema/schema/site-agent/workflows/v1"
@@ -349,6 +351,84 @@ func TestMachinePrimaryAddress(t *testing.T) {
 			t.Parallel()
 			if got := srv.machinePrimaryAddress(tt.machineID); got != tt.want {
 				t.Errorf("machinePrimaryAddress(%q) = %q, want %q", tt.machineID, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestInstanceNVLinkStatus(t *testing.T) {
+	t.Parallel()
+
+	const (
+		instanceID = "1face5fd-4867-4551-9c02-ea082e2e8a85"
+		machineID  = "machine-1"
+		partitionA = "aaaaaaaa-0000-4000-c000-000000000000"
+		partitionB = "bbbbbbbb-0000-4000-c000-000000000000"
+	)
+
+	// nvlinkConfig puts GPU 0, 1, ... into the given partitions.
+	nvlinkConfig := func(partitions ...string) *cwssaws.InstanceNVLinkConfig {
+		config := &cwssaws.InstanceNVLinkConfig{}
+		for i, p := range partitions {
+			config.GpuConfigs = append(config.GpuConfigs, &cwssaws.InstanceNVLinkGpuConfig{
+				DeviceInstance:     uint32(i),
+				LogicalPartitionId: &cwssaws.NVLinkLogicalPartitionId{Value: p},
+			})
+		}
+		return config
+	}
+
+	srv := &NICoServerImpl{ins: map[string]*cwssaws.Instance{
+		instanceID: {
+			Id:        &cwssaws.InstanceId{Value: instanceID},
+			MachineId: &cwssaws.MachineId{Id: machineID},
+			Config:    &cwssaws.InstanceConfig{},
+			Status:    &cwssaws.InstanceStatus{},
+		},
+	}}
+	ctx := context.Background()
+
+	for _, tc := range []struct {
+		name   string
+		config *cwssaws.InstanceNVLinkConfig
+		want   []string
+	}{
+		{"no NVLink config", nil, nil},
+		{"both GPUs in one partition", nvlinkConfig(partitionA, partitionA), []string{partitionA, partitionA}},
+		{"GPU 1 moved to another partition", nvlinkConfig(partitionA, partitionB), []string{partitionA, partitionB}},
+		{"GPUs taken out of their partitions", nvlinkConfig(), nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := srv.UpdateInstanceConfig(ctx, &cwssaws.InstanceConfigUpdateRequest{
+				InstanceId: &cwssaws.InstanceId{Value: instanceID},
+				Config:     &cwssaws.InstanceConfig{Nvlink: tc.config},
+			}); err != nil {
+				t.Fatalf("UpdateInstanceConfig() error = %v", err)
+			}
+			list, err := srv.FindInstancesByIds(ctx, &cwssaws.InstancesByIdsRequest{
+				InstanceIds: []*cwssaws.InstanceId{{Value: instanceID}},
+			})
+			if err != nil {
+				t.Fatalf("FindInstancesByIds() error = %v", err)
+			}
+
+			nvl := list.GetInstances()[0].GetStatus().GetNvlink()
+			if nvl == nil {
+				t.Fatal("instance has no NVLink status")
+			}
+			if got := nvl.GetConfigsSynced(); got != cwssaws.SyncState_SYNCED {
+				t.Errorf("configs synced = %v, want SYNCED", got)
+			}
+			// NICo REST matches the statuses to the GPU configs by position.
+			var got []string
+			for i, gpu := range nvl.GetGpuStatuses() {
+				got = append(got, gpu.GetLogicalPartitionId().GetValue())
+				if guid, want := gpu.GetGpuGuid(), fmt.Sprintf("%s-gpu%d", machineID, i); guid != want {
+					t.Errorf("GPU %d has GUID %q, want %q", i, guid, want)
+				}
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("GPUs are in partitions %q, want %q", got, tc.want)
 			}
 		})
 	}
