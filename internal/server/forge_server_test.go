@@ -426,6 +426,9 @@ func TestInstanceNVLinkStatus(t *testing.T) {
 				if guid, want := gpu.GetGpuGuid(), fmt.Sprintf("%s-gpu%d", machineID, i); guid != want {
 					t.Errorf("GPU %d has GUID %q, want %q", i, guid, want)
 				}
+				if domain := gpu.GetDomainId().GetValue(); domain != DefaultNVLinkDomainId {
+					t.Errorf("GPU %d is in NVLink domain %q, want %q", i, domain, DefaultNVLinkDomainId)
+				}
 			}
 			if !slices.Equal(got, tc.want) {
 				t.Errorf("GPUs are in partitions %q, want %q", got, tc.want)
