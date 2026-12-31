@@ -50,6 +50,8 @@ var (
 	DefaultIBParitionId = "00000000-0000-4000-b000-000000000000"
 	// DefaultNVLinkLogicalPartitionId is the default NVLink Logical Partition ID for testing
 	DefaultNVLinkLogicalPartitionId = "00000000-0000-4000-c000-000000000000"
+	// DefaultNVLinkDomainId is the NVLink domain of every machine, as if all shared one NVL72 rack
+	DefaultNVLinkDomainId = "00000000-0000-4000-c001-000000000000"
 	// DefaultTenantOrganizationId is the default TenantOrganization ID for testing
 	DefaultTenantOrganizationId = "00000000-0000-4000-d000-000000000000"
 	// DefaultSkuId is the default Sku ID for testing
@@ -788,6 +790,7 @@ func nvlinkStatus(ins *cwssaws.Instance) *cwssaws.InstanceNVLinkStatus {
 		guid := fmt.Sprintf("%s-gpu%d", ins.GetMachineId().GetId(), gpu.GetDeviceInstance())
 		nvl.GpuStatuses = append(nvl.GpuStatuses, &cwssaws.InstanceNVLinkGpuStatus{
 			GpuGuid:            &guid,
+			DomainId:           &cwssaws.NVLinkDomainId{Value: DefaultNVLinkDomainId},
 			LogicalPartitionId: gpu.GetLogicalPartitionId(),
 		})
 	}
